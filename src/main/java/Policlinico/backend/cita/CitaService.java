@@ -3,25 +3,39 @@ package Policlinico.backend.cita;
 import Policlinico.backend.cita.dto.CitaResponse;
 import Policlinico.backend.cita.dto.PostergarCitaRequest;
 import Policlinico.backend.cita.dto.RegistrarCitaRequest;
+import Policlinico.backend.cita.dto.ReasignarHorarioMedicoRequest;
+import Policlinico.backend.cita.dto.ReasignarHorarioMedicoResponse;
 import Policlinico.backend.codigo.CodigoIdentidad;
 import Policlinico.backend.disponibilidad.Disponibilidad;
+import Policlinico.backend.disponibilidad.DisponibilidadRepository;
 import Policlinico.backend.disponibilidad.DisponibilidadService;
 import Policlinico.backend.disponibilidad.EstadoDisponibilidad;
+import Policlinico.backend.finanzas.EstadoPago;
+import Policlinico.backend.finanzas.Pago;
+import Policlinico.backend.finanzas.PagoRepository;
+import Policlinico.backend.finanzas.SolicitudDevolucion;
+import Policlinico.backend.finanzas.SolicitudDevolucionRepository;
 import Policlinico.backend.medico.Medico;
 import Policlinico.backend.notificacion.NotificacionService;
 import Policlinico.backend.paciente.Paciente;
 import Policlinico.backend.paciente.PacienteRepository;
 import Policlinico.backend.usuario.Usuario;
 import Policlinico.backend.usuario.UsuarioRepository;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 
 @Service
 public class CitaService {
 
     private final CitaRepository citaRepository;
+    private final DisponibilidadRepository disponibilidadRepository;
+    private final PagoRepository pagoRepository;
+    private final SolicitudDevolucionRepository devolucionRepository;
     private final PacienteRepository pacienteRepository;
     private final DisponibilidadService disponibilidadService;
     private final UsuarioRepository usuarioRepository;
@@ -29,11 +43,17 @@ public class CitaService {
 
     public CitaService(
             CitaRepository citaRepository,
+            DisponibilidadRepository disponibilidadRepository,
+            PagoRepository pagoRepository,
+            SolicitudDevolucionRepository devolucionRepository,
             PacienteRepository pacienteRepository,
             DisponibilidadService disponibilidadService,
             UsuarioRepository usuarioRepository,
             NotificacionService notificacionService) {
         this.citaRepository = citaRepository;
+        this.disponibilidadRepository = disponibilidadRepository;
+        this.pagoRepository = pagoRepository;
+        this.devolucionRepository = devolucionRepository;
         this.pacienteRepository = pacienteRepository;
         this.disponibilidadService = disponibilidadService;
         this.usuarioRepository = usuarioRepository;
@@ -97,6 +117,7 @@ public class CitaService {
         cita.setEstado(EstadoCita.REGISTRADA);
         cita.setConsultorio(disponibilidad.getHorario().getConsultorio());
         cita = citaRepository.save(cita);
+        registrarPago(cita, request);
 
         notificacionService.enviarAsync(
         correo,
@@ -153,6 +174,7 @@ public class CitaService {
         cita.getDisponibilidad().setEstado(EstadoDisponibilidad.DISPONIBLE);
         cita.setEstado(EstadoCita.CANCELADA);
         cita = citaRepository.save(cita);
+        crearSolicitudDevolucion(cita, motivo);
 
         notificacionService.enviarAsync(
         correo,
@@ -188,6 +210,92 @@ public class CitaService {
         cita.setEstado(EstadoCita.AUSENTE);
         cita = citaRepository.save(cita);
         return toResponse(cita, correoRegistradoOpcional(cita.getPaciente()), null);
+    }
+
+    @Transactional
+    public ReasignarHorarioMedicoResponse reasignarHorarioMedico(ReasignarHorarioMedicoRequest request) {
+        String codMedOrigen = CodigoIdentidad.medico(request.getCodMedOrigen());
+        String codMedDestino = CodigoIdentidad.medico(request.getCodMedDestino());
+        if (codMedOrigen.equals(codMedDestino)) {
+            throw new IllegalArgumentException("El medico destino debe ser diferente al medico origen");
+        }
+
+        List<LocalDate> fechas = request.getFechas().stream()
+                .filter(fecha -> fecha != null)
+                .distinct()
+                .sorted()
+                .toList();
+        if (fechas.isEmpty()) {
+            throw new IllegalArgumentException("Debe seleccionar al menos una fecha");
+        }
+
+        List<Disponibilidad> origenes = disponibilidadRepository
+                .findByHorario_Medico_CodMedAndHorario_FechaIn(codMedOrigen, fechas)
+                .stream()
+                .filter(disponibilidad -> disponibilidad.getEstado() != EstadoDisponibilidad.NO_DISPONIBLE)
+                .sorted(Comparator
+                        .comparing((Disponibilidad disponibilidad) -> disponibilidad.getHorario().getFecha())
+                        .thenComparing(Disponibilidad::getHoraInicio))
+                .toList();
+        if (origenes.isEmpty()) {
+            throw new IllegalArgumentException("El medico origen no tiene horarios activos en las fechas seleccionadas");
+        }
+
+        List<ParReasignacion> pares = new ArrayList<>();
+        for (Disponibilidad origen : origenes) {
+            Disponibilidad destino = disponibilidadRepository
+                    .findFirstByEstadoAndHorario_Medico_CodMedAndHorario_FechaAndHoraInicioAndHoraFin(
+                            EstadoDisponibilidad.DISPONIBLE,
+                            codMedDestino,
+                            origen.getHorario().getFecha(),
+                            origen.getHoraInicio(),
+                            origen.getHoraFin())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "El medico destino no tiene disponibilidad libre el %s de %s a %s"
+                                    .formatted(
+                                            origen.getHorario().getFecha(),
+                                            origen.getHoraInicio(),
+                                            origen.getHoraFin())));
+
+            Cita cita = citaRepository
+                    .findFirstByDisponibilidad_CodDisAndEstadoIn(
+                            origen.getCodDis(), List.of(EstadoCita.REGISTRADA, EstadoCita.POSTERGADA))
+                    .orElse(null);
+            pares.add(new ParReasignacion(origen, destino, cita));
+        }
+
+        List<CitaResponse> citasReasignadas = new ArrayList<>();
+        for (ParReasignacion par : pares) {
+            par.origen().setEstado(EstadoDisponibilidad.NO_DISPONIBLE);
+            disponibilidadRepository.save(par.origen());
+
+            if (par.cita() == null) {
+                continue;
+            }
+
+            validarSinCrucePaciente(par.cita().getPaciente(), par.destino(), par.cita().getCodCita());
+            par.destino().setEstado(EstadoDisponibilidad.RESERVADO);
+            disponibilidadRepository.save(par.destino());
+
+            Cita cita = par.cita();
+            cita.setDisponibilidad(par.destino());
+            cita.setEstado(EstadoCita.POSTERGADA);
+            cita.setConsultorio(par.destino().getHorario().getConsultorio());
+            cita = citaRepository.save(cita);
+
+            String correo = correoRegistradoOpcional(cita.getPaciente());
+            notificacionService.enviarAsync(
+                    correo,
+                    "Cita reasignada a otro medico",
+                    mensajeCita("Su cita fue reasignada por el encargado de citas. Estos son los nuevos datos:", cita));
+            citasReasignadas.add(toResponse(cita, correo, true));
+        }
+
+        ReasignarHorarioMedicoResponse response = new ReasignarHorarioMedicoResponse();
+        response.setBloquesReasignados(pares.size());
+        response.setCitasReasignadas(citasReasignadas.size());
+        response.setCitas(citasReasignadas);
+        return response;
     }
 
     private Cita buscarCita(Integer codCita) {
@@ -273,6 +381,41 @@ public class CitaService {
         return "\nMotivo de cancelacion: " + motivo.trim() + "\n";
     }
 
+    private void registrarPago(Cita cita, RegistrarCitaRequest request) {
+        Pago pago = new Pago();
+        pago.setCita(cita);
+        pago.setMonto(cita.getDisponibilidad().getHorario().getMedico().getEspecialidad().getPrecio());
+        pago.setMetodoPago(valorPago(request.getMetodoPago()));
+        pago.setNumeroTarjeta(normalizarPago(request.getNumeroTarjeta()));
+        pago.setReferenciaPago(normalizarPago(request.getReferenciaPago()));
+        pago.setEstado(EstadoPago.PAGADO);
+        pagoRepository.save(pago);
+    }
+
+    private void crearSolicitudDevolucion(Cita cita, String motivo) {
+        Pago pago = pagoRepository.findByCita_CodCita(cita.getCodCita()).orElse(null);
+        if (pago == null || devolucionRepository.findByCita_CodCita(cita.getCodCita()).isPresent()) {
+            return;
+        }
+        pago.setEstado(EstadoPago.DEVOLUCION_SOLICITADA);
+        pagoRepository.save(pago);
+
+        SolicitudDevolucion devolucion = new SolicitudDevolucion();
+        devolucion.setCita(cita);
+        devolucion.setPago(pago);
+        devolucion.setMonto(pago.getMonto());
+        devolucion.setMotivo(normalizarPago(motivo));
+        devolucionRepository.save(devolucion);
+    }
+
+    private String valorPago(String valor) {
+        return valor == null || valor.isBlank() ? "TARJETA" : valor.trim().toUpperCase();
+    }
+
+    private String normalizarPago(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.trim();
+    }
+
     private CitaResponse toResponse(Cita cita, String correo, Boolean notificacionEnviada) {
         Disponibilidad disponibilidad = cita.getDisponibilidad();
         Medico medico = disponibilidad.getHorario().getMedico();
@@ -294,6 +437,9 @@ public class CitaService {
         response.setConsultorio(cita.getConsultorio());
         response.setNotificacionEnviada(notificacionEnviada);
         return response;
+    }
+
+    private record ParReasignacion(Disponibilidad origen, Disponibilidad destino, Cita cita) {
     }
     
     

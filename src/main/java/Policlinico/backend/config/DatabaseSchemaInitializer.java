@@ -43,6 +43,17 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
                         FOREIGN KEY (codMed) REFERENCES medico (codMed)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
                 """);
+        ejecutar("""
+                CREATE TABLE IF NOT EXISTS empleado (
+                    codEmpleado VARCHAR(12) NOT NULL,
+                    nombre VARCHAR(100) NOT NULL,
+                    apellido VARCHAR(100) NOT NULL,
+                    sexo VARCHAR(1) NULL,
+                    tipo_empleado VARCHAR(40) NOT NULL,
+                    area VARCHAR(60) NOT NULL,
+                    PRIMARY KEY (codEmpleado)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
         ejecutar("ALTER TABLE paciente MODIFY numDoc VARCHAR(12) NOT NULL");
         ejecutar("ALTER TABLE medico MODIFY codMed VARCHAR(12) NOT NULL");
         ejecutar("ALTER TABLE encargado_citas MODIFY codEncargado VARCHAR(12) NOT NULL");
@@ -52,12 +63,49 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
         ejecutar("ALTER TABLE usuarios MODIFY codPac VARCHAR(12)");
         agregarColumnaSiNoExiste("usuarios", "codMed", "VARCHAR(12) NULL");
         agregarColumnaSiNoExiste("usuarios", "codEncargado", "VARCHAR(12) NULL");
+        agregarColumnaSiNoExiste("usuarios", "codEmp", "VARCHAR(12) NULL");
         agregarColumnaSiNoExiste("horario", "codEncargado", "VARCHAR(12) NULL");
         agregarColumnaSiNoExiste("horario", "consultorio", "VARCHAR(50) NULL");
         agregarColumnaSiNoExiste("cita", "consultorio", "VARCHAR(50) NULL");
         agregarColumnaSiNoExiste("especialidad", "precio", "DECIMAL(10,2) NULL DEFAULT 60.00");
         agregarColumnaSiNoExiste("solicitud_medica", "estado", "ENUM('pendientes','aceptado','rechazado') NOT NULL DEFAULT 'pendientes'");
-        ejecutar("ALTER TABLE usuarios MODIFY rol ENUM('PACIENTE','MEDICO','ENCARGADO_CITAS','ADMIN')");
+        ejecutar("ALTER TABLE usuarios MODIFY rol ENUM('PACIENTE','MEDICO','ENCARGADO_CITAS','APROBADOR_DEVOLUCIONES','CAJERO','ADMIN')");
+        ejecutar("""
+                CREATE TABLE IF NOT EXISTS pago (
+                    idPago INT NOT NULL AUTO_INCREMENT,
+                    codCita INT NOT NULL,
+                    monto DECIMAL(10,2) NOT NULL,
+                    metodo_pago VARCHAR(30) NOT NULL,
+                    numero_tarjeta VARCHAR(30) NULL,
+                    referencia_pago VARCHAR(80) NULL,
+                    estado VARCHAR(30) NOT NULL DEFAULT 'PAGADO',
+                    fecha_pago DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (idPago),
+                    UNIQUE KEY uk_pago_cita (codCita),
+                    CONSTRAINT fk_pago_cita FOREIGN KEY (codCita) REFERENCES cita (codCita)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
+        ejecutar("""
+                CREATE TABLE IF NOT EXISTS solicitud_devolucion (
+                    idSolicitud INT NOT NULL AUTO_INCREMENT,
+                    codCita INT NOT NULL,
+                    idPago INT NOT NULL,
+                    monto DECIMAL(10,2) NOT NULL,
+                    motivo VARCHAR(250) NULL,
+                    estado VARCHAR(30) NOT NULL DEFAULT 'PENDIENTE',
+                    fecha_solicitud DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    fecha_aprobacion DATETIME NULL,
+                    fecha_devolucion DATETIME NULL,
+                    codAprobador VARCHAR(12) NULL,
+                    codCajero VARCHAR(12) NULL,
+                    numero_tarjeta_destino VARCHAR(30) NULL,
+                    observacion VARCHAR(250) NULL,
+                    PRIMARY KEY (idSolicitud),
+                    UNIQUE KEY uk_devolucion_cita (codCita),
+                    CONSTRAINT fk_devolucion_cita FOREIGN KEY (codCita) REFERENCES cita (codCita),
+                    CONSTRAINT fk_devolucion_pago FOREIGN KEY (idPago) REFERENCES pago (idPago)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
         ejecutar("ALTER TABLE usuarios MODIFY correo VARCHAR(150) NOT NULL");
         ejecutar("ALTER TABLE usuarios MODIFY clave_hash VARCHAR(100) NOT NULL");
         ejecutar("ALTER TABLE disponibilidad MODIFY estado ENUM('disponible','reservado','no_disponible') DEFAULT 'disponible'");

@@ -4,5 +4,7 @@ public enum Rol {
     PACIENTE,
     MEDICO,
     ENCARGADO_CITAS,
+    APROBADOR_DEVOLUCIONES,
+    CAJERO,
     ADMIN
 }

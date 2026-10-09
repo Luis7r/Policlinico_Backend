@@ -4,6 +4,8 @@ import Policlinico.backend.cita.dto.CitaResponse;
 import Policlinico.backend.cita.dto.CancelarCitaRequest;
 import Policlinico.backend.cita.dto.PostergarCitaRequest;
 import Policlinico.backend.cita.dto.RegistrarCitaRequest;
+import Policlinico.backend.cita.dto.ReasignarHorarioMedicoRequest;
+import Policlinico.backend.cita.dto.ReasignarHorarioMedicoResponse;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -51,6 +53,12 @@ public class CitaController {
     @ResponseStatus(HttpStatus.CREATED)
     public CitaResponse registrar(@Valid @RequestBody RegistrarCitaRequest request) {
         return citaService.registrar(request);
+    }
+
+    @PostMapping("/reasignar-medico")
+    public ReasignarHorarioMedicoResponse reasignarHorarioMedico(
+            @Valid @RequestBody ReasignarHorarioMedicoRequest request) {
+        return citaService.reasignarHorarioMedico(request);
     }
 
     @PutMapping("/{codCita}/postergar")

@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Collection;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,6 +16,8 @@ public interface CitaRepository extends JpaRepository<Cita, Integer> {
     List<Cita> findByDisponibilidad_Horario_Medico_CodMedAndEstadoIn(String codMed, Collection<EstadoCita> estados);
 
     List<Cita> findByDisponibilidad_Horario_Medico_CodMedAndEstado(String codMed, EstadoCita estado);
+
+    Optional<Cita> findFirstByDisponibilidad_CodDisAndEstadoIn(Integer codDis, Collection<EstadoCita> estados);
 
     @Query("""
             SELECT COUNT(c)

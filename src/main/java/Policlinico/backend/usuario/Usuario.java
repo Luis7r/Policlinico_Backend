@@ -1,6 +1,7 @@
 package Policlinico.backend.usuario;
 
 import Policlinico.backend.encargado.EncargadoCitas;
+import Policlinico.backend.empleado.Empleado;
 import Policlinico.backend.medico.Medico;
 import Policlinico.backend.paciente.Paciente;
 import jakarta.persistence.Column;
@@ -35,6 +36,10 @@ public class Usuario {
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "codEncargado", referencedColumnName = "codEncargado")
     private EncargadoCitas encargadoCitas;
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "codEmp", referencedColumnName = "codEmpleado")
+    private Empleado empleado;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "rol")
@@ -76,6 +81,14 @@ public class Usuario {
 
     public void setEncargadoCitas(EncargadoCitas encargadoCitas) {
         this.encargadoCitas = encargadoCitas;
+    }
+
+    public Empleado getEmpleado() {
+        return empleado;
+    }
+
+    public void setEmpleado(Empleado empleado) {
+        this.empleado = empleado;
     }
 
     public Rol getRol() {

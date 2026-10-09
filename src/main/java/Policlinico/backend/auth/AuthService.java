@@ -1,6 +1,7 @@
 package Policlinico.backend.auth;
 
 import Policlinico.backend.encargado.EncargadoCitas;
+import Policlinico.backend.empleado.Empleado;
 import Policlinico.backend.medico.Medico;
 import Policlinico.backend.auth.dto.LoginRequest;
 import Policlinico.backend.auth.dto.LoginResponse;
@@ -53,6 +54,12 @@ public class AuthService {
             response.setCodigo(encargado.getCodEncargado());
             response.setNumDoc(encargado.getNumDoc());
             response.setNombreCompleto(encargado.getNombre() + " " + encargado.getApellido());
+        }
+        Empleado empleado = usuario.getEmpleado();
+        if (empleado != null) {
+            response.setCodigo(empleado.getCodEmpleado());
+            response.setNumDoc(empleado.getCodEmpleado());
+            response.setNombreCompleto(empleado.getNombre() + " " + empleado.getApellido());
         }
         return response;
     }

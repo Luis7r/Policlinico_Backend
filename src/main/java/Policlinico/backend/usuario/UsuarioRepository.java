@@ -13,6 +13,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Integer> {
 
     boolean existsByEncargadoCitas_CodEncargado(String codEncargado);
 
+    boolean existsByEmpleado_CodEmpleado(String codEmpleado);
+
     Optional<Usuario> findByCorreo(String correo);
 
     Optional<Usuario> findByPaciente_NumDoc(String numDoc);
@@ -20,4 +22,6 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Integer> {
     Optional<Usuario> findByMedico_CodMed(String codMed);
 
     Optional<Usuario> findByEncargadoCitas_CodEncargado(String codEncargado);
+
+    Optional<Usuario> findByEmpleado_CodEmpleado(String codEmpleado);
 }
