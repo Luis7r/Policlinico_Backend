@@ -5,6 +5,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface UsuarioRepository extends JpaRepository<Usuario, Integer> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select u from Usuario u where lower(u.correo) = lower(:correo)")
+    Optional<Usuario> bloquearCorreo(@org.springframework.data.repository.query.Param("correo") String correo);
+
     boolean existsByCorreo(String correo);
 
     boolean existsByPaciente_NumDoc(String numDoc);

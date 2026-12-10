@@ -13,6 +13,9 @@ public interface CitaRepository extends JpaRepository<Cita, Integer> {
 
     List<Cita> findByPaciente_NumDoc(String numDoc);
 
+    List<Cita> findByDisponibilidad_Horario_FechaAndEstadoIn(
+            LocalDate fecha, Collection<EstadoCita> estados);
+
     List<Cita> findByDisponibilidad_Horario_Medico_CodMedAndEstadoIn(String codMed, Collection<EstadoCita> estados);
 
     List<Cita> findByDisponibilidad_Horario_Medico_CodMedAndEstado(String codMed, EstadoCita estado);

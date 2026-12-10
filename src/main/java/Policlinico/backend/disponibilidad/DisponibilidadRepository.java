@@ -11,6 +11,9 @@ public interface DisponibilidadRepository extends JpaRepository<Disponibilidad, 
 
     List<Disponibilidad> findByEstado(EstadoDisponibilidad estado);
 
+    List<Disponibilidad> findByEstadoAndHorario_FechaBetweenOrderByHorario_FechaAscHoraInicioAsc(
+            EstadoDisponibilidad estado, LocalDate fechaInicio, LocalDate fechaFin);
+
     List<Disponibilidad> findByHorario_Fecha(LocalDate fecha);
     
     List<Disponibilidad> findByEstadoAndHorario_Medico_CodMed(

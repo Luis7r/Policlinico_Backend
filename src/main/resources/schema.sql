@@ -108,3 +108,16 @@ CREATE TABLE IF NOT EXISTS cita (
 
 ALTER TABLE usuarios MODIFY correo VARCHAR(150) NOT NULL;
 ALTER TABLE usuarios MODIFY clave_hash VARCHAR(100) NOT NULL;
+
+CREATE TABLE IF NOT EXISTS recordatorio_cita (
+    idRecordatorio BIGINT NOT NULL AUTO_INCREMENT,
+    codCita INT NOT NULL,
+    fechaProgramada DATE NOT NULL,
+    estado VARCHAR(20) NOT NULL,
+    intentos INT NOT NULL DEFAULT 0,
+    ultimoIntento DATETIME NULL,
+    enviadoEn DATETIME NULL,
+    PRIMARY KEY (idRecordatorio),
+    UNIQUE KEY uk_recordatorio_cita_fecha (codCita, fechaProgramada),
+    CONSTRAINT fk_recordatorio_cita FOREIGN KEY (codCita) REFERENCES cita (codCita) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
